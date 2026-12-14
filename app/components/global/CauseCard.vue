@@ -20,9 +20,9 @@
         class="object-cover w-full h-full rounded-lg"
       />
     </AspectRatio>
-    <div class="">
-      <div class="pt-2 pb-6">
-        <div class="flex space-x-2">
+    <div class="flex flex-col flex-1">
+      <div class="pt-2">
+        <div class="flex flex-wrap gap-2">
           <p
             v-for="(category, index) in cause.categories.map(
               (category: any) => category.title
@@ -35,7 +35,10 @@
         </div>
 
         <h3 class="mt-2 text-lg font-normal">{{ cause.title }}</h3>
+      </div>
 
+      <!-- Pinned to the bottom so progress, amount and status line up across a row -->
+      <div class="pt-2 mt-auto">
         <template v-if="isProject">
           <p class="mt-1 text-sm font-light">
             {{ cause.goalDetails[0].projectDescription }}
@@ -77,33 +80,33 @@
             Raised
           </p>
         </template>
-      </div>
-      <div class="flex overflow-x-hidden absolute bottom-4 mt-4 space-x-2">
-        <Badge
-          :variant="
-            cause.causeStatus === 'Funded'
-              ? 'campaign-funded'
-              : 'campaign-ongoing'
-          "
-          class="px-2"
-        >
-          {{ cause.causeStatus === "Funded" ? "Funded" : "Ongoing" }}
-        </Badge>
+        <div class="flex overflow-x-hidden mt-2 space-x-2">
+          <Badge
+            :variant="
+              cause.causeStatus === 'Funded'
+                ? 'campaign-funded'
+                : 'campaign-ongoing'
+            "
+            class="px-2"
+          >
+            {{ cause.causeStatus === "Funded" ? "Funded" : "Ongoing" }}
+          </Badge>
 
-        <p
-          v-if="isZakatCompatible"
-          class="px-2 py-1 text-xs text-green-600 bg-green-100 rounded-full min-w-max"
-        >
-          Zakat
-        </p>
+          <p
+            v-if="isZakatCompatible"
+            class="px-2 py-1 text-xs text-green-600 bg-green-100 rounded-full min-w-max"
+          >
+            Zakat
+          </p>
 
-        <p
-          v-for="(tag, index) in cause.tags"
-          :key="index"
-          :class="`px-2 py-1 text-xs text-${tag.color}-600  bg-${tag.color}-100 rounded-full min-w-max`"
-        >
-          {{ tag.value }}
-        </p>
+          <p
+            v-for="(tag, index) in cause.tags"
+            :key="index"
+            :class="`px-2 py-1 text-xs text-${tag.color}-600  bg-${tag.color}-100 rounded-full min-w-max`"
+          >
+            {{ tag.value }}
+          </p>
+        </div>
       </div>
     </div>
     <!-- {{ cause }} -->

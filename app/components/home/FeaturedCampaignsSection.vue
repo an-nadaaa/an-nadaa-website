@@ -35,7 +35,7 @@
         >
           <CauseCard
             :cause="cause"
-            class="hover:cursor-pointer hover:shadow-xl"
+            class="h-full hover:cursor-pointer hover:shadow-xl"
           ></CauseCard>
         </NuxtLink>
         <!-- </template> -->
