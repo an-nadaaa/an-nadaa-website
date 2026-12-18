@@ -26,6 +26,11 @@
           <h4>Join us</h4>
           <a> volunteer@an-nadaa.com</a>
         </div>
+
+        <div>
+          <h4>General enquiries</h4>
+          <a> contact@an-nadaa.com</a>
+        </div>
       </Card>
       <Card class="p-6 space-y-3 text-foreground">
         <h3 class="font-medium">Locations</h3>
