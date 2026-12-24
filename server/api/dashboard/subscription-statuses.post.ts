@@ -7,7 +7,12 @@ const bodySchema = z.object({
   sourceTransactionIds: z.array(z.string()).max(100),
 })
 
-type DisplayStatus = "active" | "paused" | "cancelled"
+export type SubscriptionDisplayStatus =
+  | "active"
+  | "paused"
+  | "overdue"
+  | "incomplete"
+  | "cancelled"
 
 async function resolveSubscriptionId(
   sourceTransactionId: string
@@ -43,7 +48,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event)
   const { sourceTransactionIds } = bodySchema.parse(body)
 
-  const statuses: Record<string, DisplayStatus> = {}
+  const statuses: Record<string, SubscriptionDisplayStatus> = {}
 
   if (sourceTransactionIds.length === 0) {
     return { statuses }
@@ -92,6 +97,14 @@ export default defineEventHandler(async (event) => {
     }
     if (info.status === "active") {
       statuses[txId] = "active"
+      continue
+    }
+    if (info.status === "past_due" || info.status === "unpaid") {
+      statuses[txId] = "overdue"
+      continue
+    }
+    if (info.status === "incomplete") {
+      statuses[txId] = "incomplete"
       continue
     }
     statuses[txId] = "cancelled"

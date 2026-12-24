@@ -19,124 +19,127 @@ const donationStatsQuerySchema = z.object({
   campaignProgress: z.number().optional(),
 })
 
-// Helper function to calculate stats from donations
+type Slice = {
+  totalAmountUSD: number
+  totalAmountMYR: number
+  donationCount: number
+}
+
+/** Adds one donation to its slices, sharing the amount equally between them. */
+function addToSlices<T extends object>(
+  slices: Map<string, T & Slice>,
+  labels: { key: string; label: T }[],
+  amountUSD: number,
+  amountMYR: number
+) {
+  for (const { key, label } of labels) {
+    const slice = slices.get(key) ?? {
+      ...label,
+      totalAmountUSD: 0,
+      totalAmountMYR: 0,
+      donationCount: 0,
+    }
+    slice.totalAmountUSD += amountUSD / labels.length
+    slice.totalAmountMYR += amountMYR / labels.length
+    slice.donationCount += 1
+    slices.set(key, slice)
+  }
+}
+
+/** One label per distinct key, or the fallback when there are none. */
+function uniqueLabels<T>(
+  labels: { key: string; label: T }[],
+  fallback: { key: string; label: T }
+) {
+  const unique = [...new Map(labels.map((l) => [l.key, l])).values()]
+  return unique.length > 0 ? unique : [fallback]
+}
+
+// Every received donation lands in the breakdowns exactly once, so the slices
+// of each breakdown always add up to the total.
 const calculateStats = (
   donations: any[],
   conversionRates: { [key: string]: number }
 ) => {
-  // Initialize aggregation maps
-  const categoryStats = new Map<
+  const categories = new Map<
     string,
     {
       categoryId: number
       categoryDocumentId: string
       categoryTitle: string
-      totalAmountUSD: number
-      totalAmountMYR: number
-      donationCount: number
-    }
+    } & Slice
   >()
-
-  const countryStats = new Map<
+  const countries = new Map<
     string,
-    {
-      countryCode: string
-      countryName: string
-      totalAmountUSD: number
-      totalAmountMYR: number
-      donationCount: number
-    }
+    { countryCode: string; countryName: string } & Slice
   >()
+  const received = donations.filter(isReceivedDonation)
+  let totalAmountUSD = 0
+  let totalAmountMYR = 0
 
-  // Process each donation
-  for (const donation of donations.filter(
-    (donation: any) => donation.donationStatus === "success"
-  )) {
-    const amountUSD = (donation.amountUSD as number) || 0
-    const currency = (donation.currency as string)?.toLowerCase()
-    // For MYR: use original amount if currency is MYR, otherwise convert USD to MYR
+  for (const donation of received) {
+    const { amount, amountUSD } = receivedAmounts(donation)
+    // Use the original amount for MYR donations, otherwise convert from USD
     const amountMYR =
-      currency === "myr"
-        ? (donation.amount as number) || 0
-        : amountUSD * conversionRates["MYR"]
+      donation.currency?.toLowerCase() === "myr"
+        ? amount
+        : amountUSD * (conversionRates["MYR"] ?? 0)
+    totalAmountUSD += amountUSD
+    totalAmountMYR += amountMYR
 
-    const cause = donation.cause as any
-
-    // Skip donations without a cause
-    if (!cause) continue
-
-    // Process categories
-    if (cause.categories && Array.isArray(cause.categories)) {
-      for (const category of cause.categories) {
-        const categoryKey = `${category.id}`
-        const existing = categoryStats.get(categoryKey)
-
-        if (existing) {
-          existing.totalAmountUSD += amountUSD
-          existing.totalAmountMYR += amountMYR
-          existing.donationCount += 1
-        } else {
-          categoryStats.set(categoryKey, {
+    const isGeneral = !donation.cause && !donation.causeTitle
+    addToSlices(
+      categories,
+      uniqueLabels(
+        (donation.cause?.categories ?? []).map((category: any) => ({
+          key: `${category.id}`,
+          label: {
             categoryId: category.id,
             categoryDocumentId: category.documentId,
             categoryTitle: category.title,
-            totalAmountUSD: amountUSD,
-            totalAmountMYR: amountMYR,
-            donationCount: 1,
-          })
+          },
+        })),
+        {
+          key: isGeneral ? "general" : "uncategorised",
+          label: {
+            categoryId: 0,
+            categoryDocumentId: "",
+            categoryTitle: isGeneral ? "General donation" : "Uncategorised",
+          },
         }
-      }
-    }
-
-    // Process locations/countries
-    if (cause.locations && Array.isArray(cause.locations)) {
-      for (const location of cause.locations) {
-        const countryKey = location.countryCode || location.countryName
-        const existing = countryStats.get(countryKey)
-
-        if (existing) {
-          existing.totalAmountUSD += amountUSD
-          existing.totalAmountMYR += amountMYR
-          existing.donationCount += 1
-        } else {
-          countryStats.set(countryKey, {
+      ),
+      amountUSD,
+      amountMYR
+    )
+    addToSlices(
+      countries,
+      uniqueLabels(
+        (donation.cause?.locations ?? []).map((location: any) => ({
+          key: location.countryCode || location.countryName,
+          label: {
             countryCode: location.countryCode,
             countryName: location.countryName,
-            totalAmountUSD: amountUSD,
-            totalAmountMYR: amountMYR,
-            donationCount: 1,
-          })
+          },
+        })),
+        {
+          key: isGeneral ? "general" : "unspecified",
+          label: {
+            countryCode: "",
+            countryName: isGeneral ? "General donation" : "No location",
+          },
         }
-      }
-    }
+      ),
+      amountUSD,
+      amountMYR
+    )
   }
 
-  // Convert maps to arrays
-  const statsByCategory = Array.from(categoryStats.values())
-  const statsByCountry = Array.from(countryStats.values())
-
-  // Calculate overall totals
-  const totalDonations = donations.length
-  const totalAmountUSD = donations.reduce((acc, donation: any) => {
-    return acc + ((donation.amountUSD as number) || 0)
-  }, 0)
-  const totalAmountMYR = donations.reduce((acc, donation: any) => {
-    const currency = (donation.currency as string)?.toLowerCase()
-    const amountUSD = (donation.amountUSD as number) || 0
-    return (
-      acc +
-      (currency === "myr"
-        ? (donation.amount as number) || 0
-        : amountUSD * conversionRates["MYR"])
-    )
-  }, 0)
-
   return {
-    totalDonations,
+    totalDonations: received.length,
     totalAmountUSD,
     totalAmountMYR,
-    byCategory: statsByCategory,
-    byCountry: statsByCountry,
+    byCategory: Array.from(categories.values()),
+    byCountry: Array.from(countries.values()),
   }
 }
 

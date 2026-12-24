@@ -20,9 +20,27 @@
           <div class="overflow-y-auto flex-1 px-6 pb-6 space-y-6">
 
             <div class="space-y-1">
-              <p class="text-xs font-medium tracking-wide uppercase text-muted-foreground">Amount donated</p>
+              <p class="text-xs font-medium tracking-wide uppercase text-muted-foreground">{{ isReceivedDonation(selectedDonation) ? "Amount donated" : "Amount" }}</p>
               <p class="text-3xl font-normal">
                 {{ formatCurrency(selectedDonation.amount as number, (selectedDonation.currency as string).toUpperCase()) }}
+              </p>
+            </div>
+
+            <div class="space-y-1">
+              <p class="text-xs font-medium tracking-wide uppercase text-muted-foreground">Date & time</p>
+              <p class="text-sm">{{ formatDateWithTime(selectedDonation.createdAt as string) }}</p>
+            </div>
+
+            <div class="space-y-1">
+              <p class="text-xs font-medium tracking-wide uppercase text-muted-foreground">Payment status</p>
+              <Badge :variant="donationStatusDisplay(selectedDonation.donationStatus).variant" class="px-2" showCircle>
+                {{ donationStatusDisplay(selectedDonation.donationStatus).label }}
+              </Badge>
+              <p v-if="selectedDonation.failureReason" class="text-sm text-muted-foreground">
+                {{ selectedDonation.failureReason }}
+              </p>
+              <p v-if="Number(selectedDonation.refundedAmount) > 0" class="text-sm text-muted-foreground">
+                {{ formatCurrency(Number(selectedDonation.refundedAmount), selectedDonation.currency.toUpperCase()) }} refunded
               </p>
             </div>
 
@@ -42,17 +60,6 @@
                 <p v-else class="text-sm">{{ selectedDonation.causeTitle || 'General Donation' }}</p>
               </div>
 
-              <div class="space-y-1">
-                <p class="text-xs font-medium tracking-wide uppercase text-muted-foreground">Date & time</p>
-                <p class="text-sm">{{ formatDateWithTime(selectedDonation.createdAt as string) }}</p>
-              </div>
-
-              <div class="space-y-1">
-                <p class="text-xs font-medium tracking-wide uppercase text-muted-foreground">Payment status</p>
-                <Badge variant="payment-success" class="px-2" showCircle>
-                  {{ (selectedDonation.donationStatus as string).charAt(0).toUpperCase() + (selectedDonation.donationStatus as string).slice(1) }}
-                </Badge>
-              </div>
               <CauseCard
                 :cause="selectedDonation.cause"
                 class="hover:cursor-pointer"
@@ -88,6 +95,9 @@
                     class="text-xs text-muted-foreground"
                   >
                     Next payment on {{ formatDate(subscriptionForSelectedDonation.current_period_end * 1000) }}
+                  </p>
+                  <p v-else-if="subscriptionForSelectedDonation.status !== 'active'" class="text-xs text-red-600">
+                    Last payment failed
                   </p>
                   <p v-else class="text-xs text-muted-foreground">Paused</p>
                   <div class="grid grid-cols-1 gap-2">
@@ -125,7 +135,7 @@
             <div v-else-if="selectedDonation.donationType === 'monthly' && !subscriptionLoading  && !subscriptionForSelectedDonation" class="space-y-2">
               <p class="text-xs font-medium tracking-wide uppercase text-muted-foreground">Monthly subscription</p>
               <p class="text-sm text-muted-foreground">
-                This monthly donation has been cancelled.
+                This monthly donation is not active.
               </p>
             </div>
 
@@ -226,6 +236,8 @@ export type DonationRow = {
   source?: string
   sourceTransactionId?: string
   donationType?: string
+  failureReason?: string | null
+  refundedAmount?: number | string | null
   [key: string]: unknown
 }
 

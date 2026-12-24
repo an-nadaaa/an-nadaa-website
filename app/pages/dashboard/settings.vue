@@ -6,6 +6,7 @@
       <TabsList class="inline-flex w-auto">
         <TabsTrigger value="profile">Profile</TabsTrigger>
         <TabsTrigger value="password">Password</TabsTrigger>
+        <TabsTrigger value="payment-methods">Payment methods</TabsTrigger>
         <TabsTrigger value="notifications">Notifications</TabsTrigger>
       </TabsList>
 
@@ -75,6 +76,10 @@
   
         <TabsContent value="password" class="mt-6">
           <SettingsPasswordForm />
+        </TabsContent>
+
+        <TabsContent value="payment-methods" class="mt-6">
+          <SettingsPaymentMethods />
         </TabsContent>
 
         <TabsContent value="notifications" class="mt-6">

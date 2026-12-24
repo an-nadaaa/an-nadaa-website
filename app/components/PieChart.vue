@@ -30,6 +30,8 @@ interface Props {
   groupBy?: "category" | "country"
 }
 
+const { formatCurrency } = useMoneyFormat()
+
 const props = withDefaults(defineProps<Props>(), {
   groupBy: "category",
 })
@@ -125,7 +127,7 @@ const donutTooltipTemplate = (
       data: [
         {
           name: "Amount",
-          value: `$${amount.toLocaleString()}`,
+          value: formatCurrency(amount),
           color: color,
         },
       ],

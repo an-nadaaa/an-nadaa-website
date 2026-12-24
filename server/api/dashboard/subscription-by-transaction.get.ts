@@ -8,9 +8,16 @@ const querySchema = z.object({
 })
 
 export default defineEventHandler(async (event) => {
-  await requireUserSession(event)
+  const { user } = await requireUserSession(event)
   const query = await getValidatedQuery(event, querySchema.parse)
   const { sourceTransactionId } = query
+
+  const ownIdOnly = async (subscriptionId: string | null) => {
+    const own =
+      subscriptionId &&
+      (await findOwnSubscription(stripe, subscriptionId, user.user))
+    return { subscriptionId: own ? own.id : null }
+  }
 
   try {
     if (sourceTransactionId.startsWith("in_")) {
@@ -19,7 +26,7 @@ export default defineEventHandler(async (event) => {
         typeof invoice.subscription === "string"
           ? invoice.subscription
           : invoice.subscription?.id ?? null
-      return { subscriptionId }
+      return await ownIdOnly(subscriptionId)
     }
 
     if (sourceTransactionId.startsWith("pi_")) {
@@ -37,7 +44,7 @@ export default defineEventHandler(async (event) => {
         typeof invoiceObj.subscription === "string"
           ? invoiceObj.subscription
           : invoiceObj.subscription?.id ?? null
-      return { subscriptionId }
+      return await ownIdOnly(subscriptionId)
     }
 
     return { subscriptionId: null }

@@ -222,8 +222,16 @@ const bodySchema = z.object({
 })
 
 export default defineEventHandler(async (event) => {
+  const { user } = await requireUserSession(event)
   const body = await readValidatedBody(event, bodySchema.parse)
   const { subscriptionId, action } = body
+
+  if (!(await findOwnSubscription(stripe, subscriptionId, user.user))) {
+    throw createError({
+      statusCode: 404,
+      statusMessage: "Monthly donation not found",
+    })
+  }
 
   let result: Stripe.Subscription
   switch (action) {

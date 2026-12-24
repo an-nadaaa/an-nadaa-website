@@ -236,8 +236,8 @@
                     }}</span>
                   </TableCell>
                   <TableCell>
-                    <Badge :variant="donation.donationStatus === 'success' ? 'payment-success' : donation.donationStatus === 'pending' ? 'payment-pending' : 'payment-failed'" class="px-2" showCircle>
-                      {{  donation.donationStatus.charAt(0).toUpperCase() + donation.donationStatus.slice(1) }}
+                    <Badge :variant="donationStatusDisplay(donation.donationStatus).variant" class="px-2 whitespace-nowrap" showCircle>
+                      {{ donationStatusDisplay(donation.donationStatus).label }}
                     </Badge>
                   </TableCell>
                                     <TableCell>
@@ -249,19 +249,10 @@
                     </template>
                     <template v-else>
                       <Badge
-                        :variant="
-                          subscriptionStatuses[donation.sourceTransactionId] === 'active'
-                            ? 'payment-success'
-                            : subscriptionStatuses[donation.sourceTransactionId] === 'paused'
-                              ? 'payment-pending'
-                              : 'secondary'
-                        "
-                        class="px-2"
+                        :variant="subscriptionDisplay(donation.sourceTransactionId).variant"
+                        class="px-2 whitespace-nowrap"
                       >
-                        {{
-                          (subscriptionStatuses[donation.sourceTransactionId] ?? 'Cancelled').charAt(0).toUpperCase() +
-                          (subscriptionStatuses[donation.sourceTransactionId] ?? 'cancelled').slice(1)
-                        }}
+                        {{ subscriptionDisplay(donation.sourceTransactionId).label }}
                       </Badge>
                     </template>
                   </TableCell>
@@ -287,7 +278,7 @@
                         <DropdownMenuItem @select="() => openDonationDrawer(donation as DonationRow)">
                           <Icon name="lucide:file-text" class="w-4 h-4" /> View Donation
                         </DropdownMenuItem>
-                        <a :href="donation.invoiceUrl" target="_blank" rel="noopener noreferrer">
+                        <a v-if="donation.invoiceUrl" :href="donation.invoiceUrl" target="_blank" rel="noopener noreferrer">
                           <DropdownMenuItem>
                             <Icon name="lucide:external-link" class="w-4 h-4" /> View Receipt
                           </DropdownMenuItem>
@@ -433,6 +424,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { StripeTransactionMetadata } from "@@/server/api/process-donation.post"
 import type Stripe from "stripe"
+import type { SubscriptionDisplayStatus } from "@@/server/api/dashboard/subscription-statuses.post"
 
 import {
   Table,
@@ -601,7 +593,7 @@ const {
   data: subscriptionStatusesData,
   pending: loadingSubscriptionStatuses,
   refresh: refreshSubscriptionStatuses,
-} = await useAsyncData<{ statuses: Record<string, "active" | "paused" | "cancelled"> }>(
+} = await useAsyncData<{ statuses: Record<string, SubscriptionDisplayStatus> }>(
   () =>
     `subscription-statuses-${[...monthlySourceTransactionIds.value].sort().join(",")}`,
   async () => {
@@ -618,6 +610,20 @@ const {
 const subscriptionStatuses = computed(
   () => subscriptionStatusesData.value?.statuses ?? {}
 )
+
+const SUBSCRIPTION_DISPLAY = {
+  active: { label: "Active", variant: "payment-success" },
+  paused: { label: "Paused", variant: "payment-pending" },
+  overdue: { label: "Payment overdue", variant: "payment-failed" },
+  incomplete: { label: "Not started", variant: "secondary" },
+  cancelled: { label: "Cancelled", variant: "secondary" },
+} as const
+
+function subscriptionDisplay(sourceTransactionId = "") {
+  return SUBSCRIPTION_DISPLAY[
+    subscriptionStatuses.value[sourceTransactionId] ?? "cancelled"
+  ]
+}
 
 const {
   data: chartDonationsData,
@@ -712,12 +718,13 @@ const chartDonations = computed(() => {
 
   if (chartDonationsData.value?.data) {
     const list = chartDonationsData.value.data
-    list.forEach((donation: any, i: number) => {
+    list.filter(isReceivedDonation).forEach((donation: any, i: number) => {
+      const { amount, amountUSD } = receivedAmounts(donation)
       const key = donation.createdAt ? `${donation.createdAt}_${i}` : `unknown_${i}`
       record[key] = {
-        amount: Number(donation.amount) ?? 0,
+        amount,
         currency: (donation.currency as string) ?? "USD",
-        amountUSD: donation.amountUSD != null ? Number(donation.amountUSD) : undefined,
+        amountUSD: donation.amountUSD != null ? amountUSD : undefined,
       }
     })
   }

@@ -57,6 +57,7 @@ onMounted(async () => {
 })
 
 watch(card, (instance) => {
+  if (!instance) return
   instance.mount("#card-element")
 
   isStripeLoaded.value = true

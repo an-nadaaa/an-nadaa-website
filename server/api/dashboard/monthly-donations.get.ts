@@ -21,8 +21,11 @@ async function fetchMonthlySubscriptions(customerId: string) {
     // Filter for monthly subscriptions that are active or paused
     // Note: Paused subscriptions still have status "active" in Stripe
     const monthlySubscriptions = subscriptions.data.filter((subscription) => {
-      // Only include active subscriptions (which includes paused ones)
-      const isActiveOrPaused = subscription.status === "active"
+      // "active" includes paused ones. Overdue ones stay listed so that the
+      // donor can see the problem and cancel.
+      const isOngoing = ["active", "past_due", "unpaid"].includes(
+        subscription.status
+      )
 
       // Check if any of the subscription items have a monthly interval
       const isMonthly = subscription.items.data.some((item) => {
@@ -32,7 +35,7 @@ async function fetchMonthlySubscriptions(customerId: string) {
         )
       })
 
-      return isActiveOrPaused && isMonthly
+      return isOngoing && isMonthly
     })
 
     return monthlySubscriptions
