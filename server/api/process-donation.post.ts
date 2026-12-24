@@ -76,7 +76,8 @@ async function createOneTimeDonation(
   donationAmount: number,
   metadata: any = {},
   productId = STRIPE_GENERAL_PRODUCT as string,
-  currency = "usd"
+  currency = "usd",
+  saveCard = false
 ) {
   // Create a one-time price for this donation
   const price = await stripe.prices.create({
@@ -94,6 +95,8 @@ async function createOneTimeDonation(
     payment_method_types: ["card"],
     description: `One-time donation of $${donationAmount}`,
     metadata,
+    // Attaches the card to the donor's account once the payment succeeds
+    setup_future_usage: saveCard ? "off_session" : undefined,
   })
 
   console.log(`✅ Payment Intent created for $${donationAmount}`)
@@ -188,14 +191,16 @@ export default defineEventHandler(async (event) => {
     causeId,
     currency,
     isZakat,
+    saveCard,
   } = body
 
   if (userSession.user) {
     if (!userSession?.user?.user?.stripeCustomerId) {
-      await stripe.customers.create({
+      const customer = await stripe.customers.create({
         email: userSession?.user?.user?.email,
         name: userSession?.user?.user?.username,
       })
+      customerId = customer.id
 
       await fetch(`${STRAPI_BASE_URL}/users/${userSession?.user?.user?.id}`, {
         method: "PUT",
@@ -366,7 +371,8 @@ export default defineEventHandler(async (event) => {
         ...metadata,
       },
       productId || STRIPE_GENERAL_PRODUCT,
-      currency.toLowerCase()
+      currency.toLowerCase(),
+      Boolean(userSession.user) && saveCard === true
     )
 
     return {

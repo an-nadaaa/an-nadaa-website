@@ -72,35 +72,17 @@
             </FormField>
           </div>
           <div>
-            <h4
-              :class="`mb-2 text-sm font-medium ${
-                stripeErrorMessage ? 'text-red-500' : 'text-gray-500'
-              }`"
-            >
-              Card Details<span class="text-red-500">*</span>
-            </h4>
-
-            <StripeCardInput
-              class="col-span-2"
-              v-model:error-message="stripeErrorMessage"
-              v-model:card="card"
-            />
-            <p class="mt-2 text-sm font-medium text-red-500">
-              {{ stripeErrorMessage }}
-            </p>
-          </div>
-          <div class="flex gap-2 items-center">
             <template v-if="isZakatOnlyCause">
               <TooltipProvider>
                 <TooltipRoot :delay-duration="0">
                   <TooltipTrigger as-child>
                     <span
-                      class="flex gap-2 items-center opacity-50 cursor-not-allowed"
+                      :class="[zakatBoxClass, 'opacity-50 cursor-not-allowed']"
                     >
                       <Checkbox id="zakat-only" :checked="true" disabled />
                       <label
                         for="zakat-only"
-                        class="text-sm font-light cursor-not-allowed text-dark-gray"
+                        class="cursor-not-allowed"
                       >
                         This is a Zakat donation
                       </label>
@@ -118,8 +100,15 @@
               </TooltipProvider>
             </template>
             <template v-else-if="isZakatEligible">
-              <Checkbox id="zakat" v-model:checked="isZakat" />
-              <label for="zakat" class="text-sm font-light cursor-pointer text-dark-gray">
+              <label
+                for="zakat"
+                :class="[
+                  zakatBoxClass,
+                  'cursor-pointer transition-colors hover:bg-primary/10',
+                  isZakat && 'bg-primary/10',
+                ]"
+              >
+                <Checkbox id="zakat" v-model:checked="isZakat" />
                 This is a Zakat donation
               </label>
             </template>
@@ -127,12 +116,12 @@
               <TooltipRoot :delay-duration="0">
                 <TooltipTrigger as-child>
                   <span
-                    class="flex gap-2 items-center opacity-50 cursor-not-allowed"
+                    :class="[zakatBoxClass, 'opacity-50 cursor-not-allowed']"
                   >
                     <Checkbox id="zakat-disabled" disabled />
                     <label
                       for="zakat-disabled"
-                      class="text-sm font-light cursor-not-allowed text-dark-gray"
+                      class="cursor-not-allowed"
                     >
                       This is a Zakat donation
                     </label>
@@ -148,6 +137,114 @@
                 </TooltipPortal>
               </TooltipRoot>
             </TooltipProvider>
+          </div>
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <h4
+                :class="`text-sm font-medium ${
+                  stripeErrorMessage ? 'text-red-500' : 'text-gray-500'
+                }`"
+              >
+                Card Details<span class="text-red-500">*</span>
+              </h4>
+              <div v-if="loggedIn && isNewCard" class="flex gap-2 items-center">
+                <Checkbox id="save-card" v-model:checked="saveCard" />
+                <label
+                  for="save-card"
+                  class="text-sm font-light cursor-pointer text-dark-gray"
+                >
+                  Save card
+                </label>
+              </div>
+              <TooltipProvider v-else-if="!loggedIn">
+                <TooltipRoot
+                  v-model:open="showSaveCardHint"
+                  :delay-duration="0"
+                  disable-closing-trigger
+                >
+                  <!-- Focusable and clickable, since phones have no hover -->
+                  <TooltipTrigger as-child>
+                    <span
+                      tabindex="0"
+                      class="flex gap-2 items-center text-sm font-light rounded cursor-not-allowed text-dark-gray"
+                      @click="showSaveCardHint = true"
+                    >
+                      <Checkbox
+                        id="save-card-guest"
+                        class="pointer-events-none"
+                        aria-label="Save card"
+                        disabled
+                      />
+                      <span class="opacity-50">Save card</span>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipPortal>
+                    <TooltipContent
+                      class="px-2 py-1 text-xs text-white bg-gray-900 rounded z-[100] max-w-[240px]"
+                      :side-offset="5"
+                    >
+                      Log in to save your card
+                    </TooltipContent>
+                  </TooltipPortal>
+                </TooltipRoot>
+              </TooltipProvider>
+            </div>
+
+            <div
+              v-if="savedCards.length > 0"
+              class="mb-3 rounded-md border border-gray-200 divide-y divide-gray-200"
+              role="radiogroup"
+              aria-label="Payment method"
+            >
+              <label
+                v-for="savedCard in savedCards"
+                :key="savedCard.id"
+                class="flex gap-3 items-center px-3 py-2.5 text-sm"
+                :class="
+                  savedCard.isExpired
+                    ? 'opacity-50 cursor-not-allowed'
+                    : 'cursor-pointer'
+                "
+              >
+                <input
+                  v-model="selectedCard"
+                  type="radio"
+                  name="payment-method"
+                  :value="savedCard.id"
+                  :disabled="savedCard.isExpired"
+                  :class="radioClass"
+                />
+                <span class="flex-1 text-sm">
+                  {{ savedCardLabel(savedCard) }}
+                </span>
+                <span class="text-sm">
+                  {{ savedCardExpiry(savedCard) }}
+                </span>
+              </label>
+              <label
+                class="flex gap-3 items-center px-3 py-2.5 text-sm cursor-pointer"
+              >
+                <input
+                  v-model="selectedCard"
+                  type="radio"
+                  name="payment-method"
+                  :value="NEW_CARD"
+                  :class="radioClass"
+                />
+                <span class="text-sm">Use a new card</span>
+              </label>
+            </div>
+
+            <div v-if="isNewCard">
+              <StripeCardInput
+                class="col-span-2"
+                v-model:error-message="stripeErrorMessage"
+                v-model:card="card"
+              />
+            </div>
+            <p v-if="isNewCard" class="mt-2 text-sm font-medium text-red-500">
+              {{ stripeErrorMessage }}
+            </p>
           </div>
         </div>
         <Button
@@ -244,6 +341,32 @@ const stripe = await useStripe()
 const router = useRouter()
 const card = ref<StripeCardElement | null>(null)
 const stripeErrorMessage = ref("")
+
+const NEW_CARD = "new"
+const { data: savedCards } = useSavedCards()
+const selectedCard = ref(NEW_CARD)
+const isNewCard = computed(() => selectedCard.value === NEW_CARD)
+const saveCard = ref(false)
+const showSaveCardHint = ref(false)
+const zakatBoxClass =
+  "flex gap-3 items-center px-3 py-3 w-full text-base font-medium rounded-md border border-primary text-gray-900"
+
+// A plain ring that fills in when selected, in place of the browser's own radio
+const radioClass =
+  "appearance-none shrink-0 w-4 h-4 m-0 rounded-full border border-solid border-gray-300 bg-white checked:bg-white checked:bg-none checked:border-[5px] checked:border-primary focus:ring-0 focus:ring-offset-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+
+watch(isNewCard, () => {
+  // The card field is created again each time it is shown
+  card.value = null
+  stripeErrorMessage.value = ""
+})
+watch(
+  savedCards,
+  (cards) => {
+    selectedCard.value = cards.find((c) => !c.isExpired)?.id ?? NEW_CARD
+  },
+  { immediate: true }
+)
 // const isFormValid = computed(() => {
 //   if (Object.keys(form.errors).length > 0 || stripeErrorMessage.value) {
 //     return false
@@ -300,25 +423,34 @@ const handleSubmit = form.handleSubmit(async (values: Record<string, any>) => {
       throw new Error("Stripe is not initialized")
     }
 
-    if (!card.value) {
-      throw new Error("Invalid card details")
-    }
+    const shouldSaveCard =
+      loggedIn.value && isNewCard.value && saveCard.value === true
 
-    // Create payment method
-    const { paymentMethod, error } = await stripe.createPaymentMethod({
-      type: "card",
-      card: card.value,
-      billing_details: {
-        name: fullName,
-        email: email,
-        phone: phoneNumber,
+    let paymentMethodId = selectedCard.value
+    if (isNewCard.value) {
+      if (!card.value) {
+        throw new Error("Invalid card details")
+      }
 
-        // name: fullName,
-      },
-    })
+      const { paymentMethod, error } = await stripe.createPaymentMethod({
+        type: "card",
+        card: card.value,
+        billing_details: {
+          name: fullName,
+          email: email,
+          phone: phoneNumber,
+        },
+        // Marks the card as one the donor agreed to see again.
+        // Supported by Stripe, but missing from the stripe-js v4 types.
+        ...({
+          allow_redisplay: shouldSaveCard ? "always" : "limited",
+        } as object),
+      })
 
-    if (error) {
-      throw new Error(error.message)
+      if (error) {
+        throw new Error(error.message)
+      }
+      paymentMethodId = paymentMethod.id
     }
 
     // Send to serverless function
@@ -332,7 +464,8 @@ const handleSubmit = form.handleSubmit(async (values: Record<string, any>) => {
         // name: fullName,
         // phone: phoneNumber,
         // currency: currencySelected.value,
-        paymentMethodId: paymentMethod.id,
+        paymentMethodId,
+        saveCard: shouldSaveCard,
         amount: donateAmount * 100, // 50.00 USD in cents
         email: email,
         name: fullName,
@@ -357,7 +490,7 @@ const handleSubmit = form.handleSubmit(async (values: Record<string, any>) => {
     if (donationFrequency === "monthly") {
       // Handle subscription confirmation
       const res = await stripe.confirmCardPayment(clientSecret, {
-        payment_method: paymentMethod.id,
+        payment_method: paymentMethodId,
       })
 
       if (res.error) {
@@ -377,7 +510,7 @@ const handleSubmit = form.handleSubmit(async (values: Record<string, any>) => {
       // Redirect to Stripe Checkout for one-time payment
 
       const res = await stripe.confirmCardPayment(clientSecret, {
-        payment_method: paymentMethod.id,
+        payment_method: paymentMethodId,
       })
 
       if (res.error) {

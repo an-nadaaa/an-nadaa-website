@@ -728,12 +728,21 @@ export interface ApiDonationDonation extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     currency: Schema.Attribute.Enumeration<['myr', 'usd']>;
     donationStatus: Schema.Attribute.Enumeration<
-      ['success', 'rejected', 'canceled']
+      [
+        'success',
+        'rejected',
+        'canceled',
+        'pending',
+        'refunded',
+        'partially_refunded',
+        'disputed',
+      ]
     >;
     donationType: Schema.Attribute.Enumeration<['one-time', 'monthly']> &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'one-time'>;
     email: Schema.Attribute.String;
+    failureReason: Schema.Attribute.String;
     invoiceUrl: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -743,6 +752,7 @@ export interface ApiDonationDonation extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     phoneNumber: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    refundedAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
     source: Schema.Attribute.Enumeration<['stripe', 'direct-transfer']>;
     sourceTransactionId: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;

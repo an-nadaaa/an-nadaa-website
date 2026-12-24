@@ -100,6 +100,12 @@
               Next payment on
               {{ formatDate(monthlyDonation.current_period_end * 1000) }}
             </p>
+            <p
+              v-else-if="monthlyDonation.status !== 'active'"
+              class="text-xs font-light text-red-600"
+            >
+              Last payment failed
+            </p>
             <p v-else class="text-xs font-light text-gray-400">Paused</p>
           </div>
           <div class="flex flex-col items-end shrink-0">
